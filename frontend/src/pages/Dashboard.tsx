@@ -6,7 +6,6 @@ import { rankingService } from '../services/rankingService';
 import { registoService } from '../services/registoService';
 import { DashboardStats } from '../components/DashboardStats';
 import { RankingPodium } from '../components/RankingPodium';
-import { ProgressCard } from '../components/Progresso';
 import { MaterialCard } from '../components/MaterialCard';
 import { Donut, GraficoEvolucao } from '../components/Graficos';
 import { ListaAtividade } from '../components/Atividade';
@@ -75,17 +74,6 @@ export function Dashboard() {
           )}
         </section>
       </div>
-
-      <section aria-labelledby="t-prog" className="bloco">
-        <h2 id="t-prog" className="titulo-bloco">Progresso das turmas</h2>
-        {!ranking.dados ? <Carregamento /> : (
-          <div className="grelha-4">
-            {ranking.dados.entradas.map((e) => (
-              <ProgressCard key={e.turmaId} nome={e.turmaNome} pontos={e.pontos} meta={e.meta} posicao={e.posicao} destaque={e.turmaId === utilizador?.turmaId} />
-            ))}
-          </div>
-        )}
-      </section>
 
       <section aria-labelledby="t-mat" className="bloco">
         <h2 id="t-mat" className="titulo-bloco">Materiais reciclados <small className="texto-suave">— totais por material e unidade (não se somam kg com unidades)</small></h2>
