@@ -64,7 +64,8 @@ public class EntregaResource {
     @Path("{id}/validar")
     @RolesAllowed("PROFESSOR")
     public Response validar(@PathParam("id") Long id) {                          // US04
-        return Response.ok(entregas.validar(id)).build();
+        // 202 Accepted: validada já, pontos calculados segundos depois pelo MDB (JMS)
+        return Response.accepted(entregas.validar(id)).build();
     }
 
     @PUT

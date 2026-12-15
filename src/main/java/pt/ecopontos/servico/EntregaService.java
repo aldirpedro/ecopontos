@@ -1,6 +1,7 @@
 package pt.ecopontos.servico;
 
 import jakarta.ejb.Stateless;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -10,7 +11,9 @@ import java.util.List;
 import java.util.logging.Logger;
 import pt.ecopontos.dto.EntregaDTO;
 import pt.ecopontos.dto.NovaEntregaDTO;
+import pt.ecopontos.jms.PontosProdutor;
 import pt.ecopontos.modelo.*;
+import pt.ecopontos.websocket.RankingAlterado;
 
 /**
  * Regras de negócio das entregas (EJB sem estado, transacional).
@@ -31,6 +34,12 @@ public class EntregaService {
 
     @Inject
     private CrachaService crachaService;
+
+    @Inject
+    private PontosProdutor pontosProdutor;
+
+    @Inject
+    private Event<RankingAlterado> rankingAlterado;
 
     // ------------------------------------------------------------------ US02
 
@@ -96,13 +105,15 @@ public class EntregaService {
 
     // ------------------------------------------------------------------ US04
 
-    /** RN1: o professor valida; os pontos são calculados a seguir (RN2). */
+    /**
+     * RN1: o professor valida. A resposta é imediata; os pontos (RN2) são
+     * calculados em segundo plano pelo MDB que recebe a mensagem JMS.
+     */
     public EntregaDTO validar(Long id) {
         Entrega e = pendente(id);
         e.setEstado(EstadoEntrega.VALIDADA);
         e.setDecididaEm(LocalDateTime.now());
-        em.flush();
-        processarPontos(e.getId());
+        pontosProdutor.entregaValidada(e.getId()); // enviada só após o commit
         return EntregaDTO.de(e);
     }
 
@@ -123,7 +134,7 @@ public class EntregaService {
 
     /**
      * RN2: calcula os pontos de uma entrega validada, atualiza o total
-     * da turma e verifica crachás (RN5).
+     * da turma e verifica crachás (RN5). Chamado pelo MDB (PontosMDB).
      */
     public void processarPontos(Long entregaId) {
         Entrega e = entrega(entregaId);
@@ -135,6 +146,7 @@ public class EntregaService {
         em.flush();
         crachaService.recalcularTotal(e.getTurma());
         crachaService.verificarCrachas(e.getTurma());
+        rankingAlterado.fire(new RankingAlterado(e.getTurma().getId())); // WebSocket após o commit
         LOG.info(() -> "Entrega " + entregaId + " validada: +" + pontos + " pontos para " + e.getTurma().getNome());
     }
 
