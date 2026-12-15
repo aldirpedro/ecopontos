@@ -50,7 +50,10 @@ public final class Contrato {
                                  int posicaoAnterior, long pontosAnteriores, String ultimaContribuicao) {
     }
 
-    public record Ranking(List<EntradaRanking> entradas, String atualizadoEm, int ronda, List<Object> vencedores) {
+    public record Vencedor(int ronda, String turmaId, String turmaNome, long pontos, String data) {
+    }
+
+    public record Ranking(List<EntradaRanking> entradas, String atualizadoEm, int ronda, List<Vencedor> vencedores) {
     }
 
     public record TotalMaterial(String material, String unidade, BigDecimal quantidadeAprovada,

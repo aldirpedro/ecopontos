@@ -39,6 +39,9 @@ public class EntregaService {
     private PontosProdutor pontosProdutor;
 
     @Inject
+    private RondaService rondas;
+
+    @Inject
     private Event<RankingAlterado> rankingAlterado;
 
     // ------------------------------------------------------------------ US02
@@ -152,6 +155,9 @@ public class EntregaService {
      * da turma e verifica crachás (RN5). Chamado pelo MDB (PontosMDB).
      */
     public void processarPontos(Long entregaId) {
+        // Primeiro bloqueia a ronda em curso e só depois lê/escreve entregas e turmas: todos os
+        // MDB pedem os bloqueios pela mesma ordem, por isso nunca ficam à espera uns dos outros.
+        Ronda ronda = rondas.bloquearAtual();
         Entrega e = entrega(entregaId);
         if (e.getEstado() != EstadoEntrega.VALIDADA || e.getPontosAtribuidos() != null) {
             return; // nada a fazer (ou já processada: a operação é idempotente)
@@ -161,6 +167,7 @@ public class EntregaService {
         em.flush();
         crachaService.recalcularTotal(e.getTurma());
         crachaService.verificarCrachas(e.getTurma());
+        rondas.pontosAtribuidos(e, ronda);    // conta para a ronda em curso; pode fechá-la
         rankingAlterado.fire(new RankingAlterado(e.getTurma().getId())); // WebSocket após o commit
         LOG.info(() -> "Entrega " + entregaId + " validada: +" + pontos + " pontos para " + e.getTurma().getNome());
     }

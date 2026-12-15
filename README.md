@@ -32,7 +32,7 @@ Apresentação (interface React do Miguel + páginas HTML/JS simples)
 | Camada | Pacote | Conteúdo |
 |--------|--------|----------|
 | Persistência | `pt.ecopontos.modelo` | Entidades JPA e consultas JPQL (`@NamedQuery`) |
-| Negócio | `pt.ecopontos.servico` | EJB `EntregaService`, `CrachaService`, `MaterialService`, `ConsultaService`, timer `VerificacaoDiaria`, CDI `CalculadoraPontos`, exceção `RegraNegocioException` |
+| Negócio | `pt.ecopontos.servico` | EJB `EntregaService`, `CrachaService`, `MaterialService`, `ConsultaService`, `RondaService` (rondas), timer `VerificacaoDiaria`, CDI `CalculadoraPontos`, exceção `RegraNegocioException` |
 | Mensagens | `pt.ecopontos.jms` | `PontosProdutor` (envia) e `PontosMDB` (Message-Driven Bean) |
 | API REST | `pt.ecopontos.rest` | Recursos JAX-RS, DTOs (`pt.ecopontos.dto`) e `ErrosMapper` |
 | SOAP | `pt.ecopontos.soap` | `RelatorioWS` (JAX-WS) |
@@ -64,6 +64,18 @@ cada uma dessas 4 semanas seguidas (no máximo uma vez por período de 4 semanas
 | Rei do Vidro | ≥ 50 kg de vidro |
 | Guardião das Pilhas | ≥ 5 kg de pilhas |
 | Eco-Herói | ≥ 1000 pontos |
+
+**Rondas (meta de 1000 pontos):** a competição é feita por rondas. A primeira turma a **ganhar
+1000 pontos numa ronda** vence-a: a ronda fecha com essa turma como vencedora, começa a seguinte e
+todas as turmas recomeçam do 0. As entregas antigas não se apagam; cada entrega validada fica marcada
+com a ronda em que contou.
+
+- A interface React (`/api/app/...`) mostra sempre os pontos da **ronda em curso** e o quadro de vencedores.
+- A **classificação geral** (`/api/ranking`, WebSocket, SOAP, estatísticas) continua a somar tudo desde
+  o início, e é sobre ela que contam os crachás e o bónus RN3. O bónus **não** conta para as rondas
+  (por isso a 12.ºTDS tem 1012 pontos na classificação geral e 949 na Ronda 1).
+- Empate na classificação: por nome da turma. Não há empate ao fechar uma ronda, porque cada entrega
+  soma pontos a uma só turma e as entregas são processadas uma de cada vez (ver abaixo).
 
 ## Como executar
 
@@ -125,6 +137,7 @@ variáveis indicadas em `interface/frontend/.env.example`, ligada ao GlassFish.
 | RN3 Bónus 10% por 4 semanas seguidas | `CrachaService.aplicarBonus`, corrido pelo timer `VerificacaoDiaria` (`@Schedule` diário às 01:00) |
 | RN4 Peso 0,1–50 kg; máx. 3 entregas/turma/dia | `CalculadoraPontos.validarPeso` / `validarLimiteDiario` + Bean Validation em `Entrega` |
 | RN5 Crachás automáticos | `CrachaService.verificarCrachas` (após cada validação e no timer diário) |
+| Rondas: quem chega primeiro a 1000 pontos numa ronda vence-a e todas recomeçam do 0 | `RondaService.pontosAtribuidos` (na mesma transação do `processarPontos`), entidade `Ronda`, coluna `ENTREGA.RONDA`. A linha da ronda aberta é bloqueada na BD (`PESSIMISTIC_WRITE`) antes de somar pontos, por isso dois MDB em paralelo nunca fecham a mesma ronda duas vezes |
 
 ## API
 
@@ -135,6 +148,7 @@ Coleção Postman completa: [`docs/postman.json`](docs/postman.json).
 | GET | `/api/estado` | público | 200 |
 | GET | `/api/ranking` | público | 200 |
 | GET | `/api/crachas` | público | 200 |
+| GET | `/api/rondas` | público | 200: ronda em curso, pontos de cada turma nessa ronda e vencedores anteriores |
 | GET | `/api/materiais`, `/api/materiais/{id}` | público | 200 / 404 |
 | POST | `/api/materiais` | PROFESSOR | 201 / 400 / 409 |
 | PUT | `/api/materiais/{id}` | PROFESSOR | 200 / 400 / 404 |
@@ -170,13 +184,13 @@ válido 8 h, apagado no logout).
 |--------|---------|--------|-------|
 | POST | `/api/app/auth/login`, `/api/app/auth/logout` | público | 200 / 401; 204 |
 | GET | `/api/app/auth/me` | autenticado | utilizador da sessão |
-| GET | `/api/app/turmas`, `/api/app/turmas/{id}` | autenticado | pontos calculados no servidor, meta 1000 |
+| GET | `/api/app/turmas`, `/api/app/turmas/{id}` | autenticado | pontos da ronda em curso, meta 1000 |
 | GET | `/api/app/materiais` | público | Papel, Plástico, Vidro, Pilhas (todos em kg) |
 | GET | `/api/app/registos?turmaId&material&estado&de&ate&pesquisa&pagina&tamanho` | autenticado | delegado: só a sua turma (imposto pelo servidor) |
 | POST | `/api/app/registos` | DELEGADO | chama `EntregaService.registar` (RN4) → 201 |
 | POST | `/api/app/registos/{id}/aprovar` | PROFESSOR | chama `EntregaService.validar` (JMS) / 409 |
 | POST | `/api/app/registos/{id}/rejeitar` | PROFESSOR | `{motivo}` obrigatório / 409 |
-| GET | `/api/app/ranking` | público | inclui posição anterior (▲▼) |
+| GET | `/api/app/ranking` | público | ronda em curso, posição anterior (▲▼) e vencedores das rondas |
 | GET | `/api/app/estatisticas/resumo`, `/api/app/estatisticas/evolucao?dias=14` | autenticado | |
 | POST | `/api/app/auth/registo` | público | 403: o registo de contas ainda não existe no backend |
 
@@ -209,12 +223,18 @@ válido 8 h, apagado no logout).
 
 ## Limitações conhecidas
 
-- **Rondas:** a interface mostra "Ronda 1" e o texto sobre rondas, mas o backend ainda não reinicia os
-  pontos quando uma turma chega à meta (uma turma pode passar dos 100%).
 - **Criar conta com o email da escola:** a página existe na interface, mas o backend ainda não tem
   este registo. As contas são as do `DadosIniciais` e a lista de pedidos de conta aparece vazia.
 - Os materiais que o professor criar além dos quatro iniciais funcionam na API `/api/entregas`, mas
   não aparecem na interface React (ela só tem cores e ícones para os quatro).
+- **GlassFish 8.0.5 com muitos pedidos ao mesmo tempo:** com ~40 pedidos em paralelo, cerca de 3% falham
+  com erro 500 (`Resource may not be marked busy` no pool de ligações `DerbyPool`). É um defeito do
+  pool do GlassFish (acontece também nos endpoints que não mexem em rondas) e não deixa dados a meio:
+  a transação é desfeita. Se for no MDB, o JMS volta a entregar a mensagem e os pontos contam uma vez;
+  se for num pedido, basta repetir. Num uso normal (uma turma de cada vez) não aparece.
+- **Tabelas novas:** o GlassFish só cria tabelas/colunas novas (ex.: `RONDA`) quando a aplicação é
+  instalada com `asadmin deploy`, não quando o domínio arranca. Depois de atualizar o código, fazer
+  sempre o deploy do WAR novo.
 
 ## Uso de IA
 

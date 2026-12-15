@@ -11,24 +11,22 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import pt.ecopontos.dto.NovaEntregaDTO;
-import pt.ecopontos.dto.RankingDTO;
 import pt.ecopontos.modelo.*;
-import pt.ecopontos.servico.ConsultaService;
 import pt.ecopontos.servico.EntregaService;
 import pt.ecopontos.servico.RegraNegocioException;
+import pt.ecopontos.servico.RondaService;
 
 /**
- * Adaptador entre os serviços do backend (EntregaService, ConsultaService) e o contrato
+ * Adaptador entre os serviços do backend (EntregaService, RondaService) e o contrato
  * da interface React. Não duplica regras de negócio: registar/validar/rejeitar passam
  * pelo EntregaService (RN1–RN5, JMS, WebSocket).
  */
 @Stateless
 public class InterfaceService {
 
-    /** Meta de cada turma na interface: 1000 pontos (o mesmo valor do crachá "Eco-Herói"). */
-    public static final int META = 1000;
+    /** Meta de cada turma numa ronda: 1000 pontos (ver RondaService). */
+    public static final int META = RondaService.META;
 
     /** Materiais que a interface conhece (cores e ícones em interface/frontend/src/config/materiais.ts). */
     private static final List<String> CODIGOS = List.of("PAPEL", "PLASTICO", "VIDRO", "PILHAS");
@@ -40,7 +38,7 @@ public class InterfaceService {
     private EntregaService entregas;
 
     @Inject
-    private ConsultaService consultas;
+    private RondaService rondas;
 
     // ------------------------------------------------------------------ utilizador
 
@@ -56,9 +54,9 @@ public class InterfaceService {
 
     // ------------------------------------------------------------------ turmas e materiais
 
+    /** Turmas com os pontos da ronda em curso (a meta é por ronda). */
     public List<Contrato.Turma> turmas() {
-        Map<Long, Long> pontos = consultas.ranking().stream()
-                .collect(Collectors.toMap(RankingDTO::turmaId, RankingDTO::pontos));
+        Map<Long, Long> pontos = rondas.pontos(rondas.atual().getNumero());
         Map<Long, String> delegados = new HashMap<>();
         em.createQuery("SELECT d FROM Delegado d", Delegado.class).getResultList()
                 .forEach(d -> delegados.put(d.getTurma().getId(), d.getNome()));
@@ -162,50 +160,57 @@ public class InterfaceService {
     // ------------------------------------------------------------------ ranking e estatísticas
 
     /**
-     * Ranking vindo da BD (ConsultaService). Para a animação ▲▼ da interface calcula-se
-     * também a classificação antes da última entrega validada.
+     * Classificação da ronda em curso (os pontos voltam a 0 em cada ronda), com a posição antes
+     * da última entrega pontuada (animação ▲▼) e os vencedores das rondas anteriores.
+     * A classificação geral, desde o início, continua em /api/ranking.
      */
     public Contrato.Ranking ranking() {
-        List<RankingDTO> atual = consultas.ranking();
-        List<Entrega> validadas = em.createNamedQuery("Entrega.porEstado", Entrega.class)
-                .setParameter("estado", EstadoEntrega.VALIDADA).getResultList();
+        int ronda = rondas.atual().getNumero();
+        Map<Long, Long> pontos = rondas.pontos(ronda);
+        List<Turma> turmas = em.createQuery("SELECT t FROM Turma t", Turma.class).getResultList();
 
         Map<Long, LocalDateTime> ultima = new HashMap<>();
         Entrega maisRecente = null;
-        for (Entrega e : validadas) {
+        for (Entrega e : rondas.entregas(ronda)) {
             LocalDateTime quando = decisao(e);
             ultima.merge(e.getTurma().getId(), quando, (a, b) -> a.isAfter(b) ? a : b);
-            if (e.getPontosAtribuidos() != null
-                    && (maisRecente == null || quando.isAfter(decisao(maisRecente)))) {
+            if (maisRecente == null || quando.isAfter(decisao(maisRecente))) {
                 maisRecente = e;
             }
         }
-
         Map<Long, Long> antes = new HashMap<>();
-        atual.forEach(r -> antes.put(r.turmaId(), r.pontos()));
+        turmas.forEach(t -> antes.put(t.getId(), pontos.getOrDefault(t.getId(), 0L)));
         if (maisRecente != null) {
             antes.merge(maisRecente.getTurma().getId(), -(long) maisRecente.getPontosAtribuidos(), Long::sum);
         }
-        List<RankingDTO> ordemAntes = new ArrayList<>(atual);
-        ordemAntes.sort(Comparator.<RankingDTO>comparingLong(r -> antes.get(r.turmaId())).reversed()
-                .thenComparing(RankingDTO::turma));
-        Map<Long, Integer> posicaoAntes = new HashMap<>();
-        for (int i = 0; i < ordemAntes.size(); i++) {
-            posicaoAntes.put(ordemAntes.get(i).turmaId(), i + 1);
-        }
+        List<Turma> agora = ordenar(turmas, t -> pontos.getOrDefault(t.getId(), 0L));
+        List<Turma> anterior = ordenar(turmas, t -> antes.get(t.getId()));
 
-        List<Contrato.EntradaRanking> entradas = atual.stream()
-                .map(r -> new Contrato.EntradaRanking(r.posicao(), String.valueOf(r.turmaId()), r.turma(),
-                        r.pontos(), META, posicaoAntes.get(r.turmaId()), antes.get(r.turmaId()),
-                        ultima.containsKey(r.turmaId()) ? iso(ultima.get(r.turmaId())) : null))
+        List<Contrato.EntradaRanking> entradas = new ArrayList<>();
+        for (int i = 0; i < agora.size(); i++) {
+            Turma t = agora.get(i);
+            entradas.add(new Contrato.EntradaRanking(i + 1, String.valueOf(t.getId()), t.getNome(),
+                    pontos.getOrDefault(t.getId(), 0L), META, anterior.indexOf(t) + 1, antes.get(t.getId()),
+                    ultima.containsKey(t.getId()) ? iso(ultima.get(t.getId())) : null));
+        }
+        List<Contrato.Vencedor> vencedores = rondas.terminadas().stream()
+                .map(r -> new Contrato.Vencedor(r.getNumero(), String.valueOf(r.getVencedora().getId()),
+                        r.getVencedora().getNome(), r.getPontosVencedora(), iso(r.getFim())))
                 .toList();
-        String atualizado = iso(maisRecente != null ? decisao(maisRecente) : LocalDateTime.now());
-        return new Contrato.Ranking(entradas, atualizado, 1, List.of());
+        LocalDateTime atualizado = maisRecente != null ? decisao(maisRecente)
+                : rondas.atual().getInicio();
+        return new Contrato.Ranking(entradas, iso(atualizado), ronda, vencedores);
+    }
+
+    private static List<Turma> ordenar(List<Turma> turmas, java.util.function.ToLongFunction<Turma> pontos) {
+        List<Turma> l = new ArrayList<>(turmas);
+        l.sort(Comparator.comparingLong(pontos).reversed().thenComparing(Turma::getNome));
+        return l;
     }
 
     public Contrato.Resumo resumo() {
         List<Entrega> todas = em.createNamedQuery("Entrega.todas", Entrega.class).getResultList();
-        long totalPontos = consultas.ranking().stream().mapToLong(RankingDTO::pontos).sum();
+        long totalPontos = rondas.pontos(rondas.atual().getNumero()).values().stream().mapToLong(Long::longValue).sum();
         List<Contrato.TotalMaterial> porMaterial = materiais().stream()
                 .map(m -> new Contrato.TotalMaterial(m.id(), "kg",
                         somaKg(todas, m.id(), EstadoEntrega.VALIDADA), somaKg(todas, m.id(), EstadoEntrega.PENDENTE)))
@@ -217,11 +222,10 @@ public class InterfaceService {
                 porMaterial);
     }
 
-    /** Pontos acumulados de cada turma no fim de cada um dos últimos {@code dias} dias. */
+    /** Pontos acumulados de cada turma, na ronda em curso, no fim de cada um dos últimos {@code dias} dias. */
     public List<Contrato.PontoEvolucao> evolucao(int dias) {
         int n = Math.min(90, Math.max(1, dias));
-        List<Entrega> validadas = em.createNamedQuery("Entrega.porEstado", Entrega.class)
-                .setParameter("estado", EstadoEntrega.VALIDADA).getResultList();
+        List<Entrega> daRonda = rondas.entregas(rondas.atual().getNumero());
         List<Turma> turmas = em.createQuery("SELECT t FROM Turma t", Turma.class).getResultList();
         List<Contrato.PontoEvolucao> pontos = new ArrayList<>();
         LocalDate hoje = LocalDate.now();
@@ -229,14 +233,9 @@ public class InterfaceService {
             LocalDate dia = hoje.minusDays(i);
             Map<String, Long> valores = new LinkedHashMap<>();
             for (Turma t : turmas) {
-                long soma = validadas.stream()
-                        .filter(e -> e.getTurma().getId().equals(t.getId()) && e.getPontosAtribuidos() != null
-                                && !decisao(e).toLocalDate().isAfter(dia))
-                        .mapToLong(Entrega::getPontosAtribuidos).sum();
-                if (t.getDataUltimoBonus() != null && !t.getDataUltimoBonus().isAfter(dia)) {
-                    soma += t.getPontosBonus();
-                }
-                valores.put(String.valueOf(t.getId()), soma);
+                valores.put(String.valueOf(t.getId()), daRonda.stream()
+                        .filter(e -> e.getTurma().getId().equals(t.getId()) && !decisao(e).toLocalDate().isAfter(dia))
+                        .mapToLong(Entrega::getPontosAtribuidos).sum());
             }
             pontos.add(new Contrato.PontoEvolucao(dia.toString(), valores));
         }
@@ -253,7 +252,7 @@ public class InterfaceService {
                 e.getDecididaPor() != null || e.getEstado() == EstadoEntrega.PENDENTE ? e.getDecididaPor() : "Professor(a)",
                 e.getDecididaEm() != null ? iso(e.getDecididaEm()) : null, e.getMotivoRejeicao(),
                 e.getEstado() == EstadoEntrega.VALIDADA ? e.getPontosAtribuidos() : null,
-                e.getEstado() == EstadoEntrega.VALIDADA ? 1 : null);
+                e.getEstado() == EstadoEntrega.VALIDADA ? e.getRonda() : null);
     }
 
     static String estado(EstadoEntrega e) {

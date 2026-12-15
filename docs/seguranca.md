@@ -8,7 +8,7 @@
 | 4 | Fechado por defeito | Um recurso sem anotação exige login | `AutorizacaoFilter` |
 | 5 | Um delegado só regista para a sua turma | A turma vem da conta autenticada, nunca do pedido | `EntregaService.registar` |
 | 6 | Um delegado só vê/apaga entregas da sua turma | `verificarAcessoDelegado` → 403 | `EntregaService` |
-| 7 | Ranking público só de leitura | `/api/ranking` e `/api/crachas` só têm `GET` (POST → 405) | `RankingResource` |
+| 7 | Ranking público só de leitura | `/api/ranking`, `/api/crachas` e `/api/rondas` só têm `GET` (POST → 405) | `RankingResource`, `RondaResource` |
 | 8 | Validação de dados no servidor | Bean Validation nas entidades + regras RN4 no `EntregaService`/`CalculadoraPontos` | `modelo/`, `servico/` |
 | 9 | Sem SQL injection | Só JPQL com parâmetros (`:turmaId`, `:email`…), nunca concatenação | `modelo/*` (`@NamedQuery`) |
 | 10 | Sem XSS no frontend | O JavaScript usa `textContent`/`createElement`, nunca `innerHTML` com dados | `webapp/js/` |

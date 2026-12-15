@@ -98,6 +98,27 @@
           }
         },
         {
+          "name": "Rondas (ronda em curso e vencedores)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/rondas",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "rondas"
+              ]
+            },
+            "description": "Ronda em curso, pontos de cada turma nessa ronda (meta 1000) e vencedores anteriores.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
           "name": "Materiais",
           "request": {
             "method": "GET",

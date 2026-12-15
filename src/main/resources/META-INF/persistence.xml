@@ -16,6 +16,7 @@
         <class>pt.ecopontos.modelo.Delegado</class>
         <class>pt.ecopontos.modelo.Cracha</class>
         <class>pt.ecopontos.modelo.Utilizador</class>
+        <class>pt.ecopontos.modelo.Ronda</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
 
         <properties>

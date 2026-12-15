@@ -74,6 +74,8 @@ mudar. Ficam no servidor, separadas em três tipos de componentes:
   (400, 403, 404 ou 409).
 - **EJB `@Singleton`:**
   - `DadosIniciais`, com `@Startup`, carrega os dados de demonstração no arranque;
+  - `RondaService` gere as **rondas**: a primeira turma a ganhar 1000 pontos numa ronda vence-a e
+    todas recomeçam do 0. A ronda fecha dentro da mesma transação que soma os pontos;
   - `VerificacaoDiaria` tem um **timer** `@Schedule(hour = "1")` que todos os dias à 01:00 aplica o bónus e verifica os crachás.
 - **Eventos CDI:** quando o ranking muda, o serviço lança um evento `RankingAlterado`. O
   `RankingNotificador` recebe-o só depois de a transação terminar bem
@@ -88,6 +90,7 @@ Regras do enunciado e onde estão:
 | RN3: bónus de 10% por 4 semanas seguidas | `CrachaService.aplicarBonus` + timer diário |
 | RN4: 0,1–50 kg e no máximo 3 entregas por turma por dia | `CalculadoraPontos.validarPeso` / `validarLimiteDiario` |
 | RN5: crachás automáticos | `CrachaService.verificarCrachas` |
+| Rondas: meta de 1000 pontos por ronda | `RondaService.pontosAtribuidos` (entidade `Ronda`, coluna `ENTREGA.RONDA`) |
 
 ---
 
@@ -170,6 +173,15 @@ No EcoPontos:
   preciso configurá-la à mão no GlassFish.
 - `processarPontos` é **idempotente**: se a mesma mensagem chegar duas vezes, os pontos não contam a dobrar.
 - O MDB espera 2 segundos de propósito, para se ver na demonstração que o cálculo é assíncrono.
+- Várias mensagens podem ser processadas **ao mesmo tempo**. Por isso, antes de somar pontos, o
+  `processarPontos` bloqueia na base de dados a linha da ronda aberta (`LockModeType.PESSIMISTIC_WRITE`,
+  um `SELECT ... FOR UPDATE`). O segundo MDB espera que o primeiro termine e já vê os pontos dele, por
+  isso uma ronda nunca fecha duas vezes. Tem de ser o **primeiro** bloqueio da transação: quando estava
+  no fim, dois MDB ficavam à espera um do outro (*deadlock*, erro 40001 do Derby). Testei com duas
+  turmas a passar a meta ao mesmo tempo.
+- Se o processamento falhar, a transação é desfeita e o JMS **volta a entregar** a mensagem. Vi isto
+  acontecer no teste: o pool de ligações do GlassFish falhou na 1.ª tentativa e os pontos contaram
+  uma só vez na 2.ª.
 
 **Como confirmei:** valido uma entrega e a resposta vem sem pontos. Uns segundos depois a entrega já
 tem pontos e o ranking atualiza sozinho.

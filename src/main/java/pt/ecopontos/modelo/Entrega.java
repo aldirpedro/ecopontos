@@ -19,6 +19,14 @@ import java.time.LocalDateTime;
     @NamedQuery(name = "Entrega.todas",
             query = "SELECT e FROM Entrega e ORDER BY e.data DESC, e.id DESC"),
     // RN4: quantas entregas a turma já registou nesse dia (todas, incluindo rejeitadas)
+    // Rondas: pontos ganhos por cada turma numa ronda (só entregas validadas e já pontuadas)
+    @NamedQuery(name = "Entrega.pontosRonda",
+            query = "SELECT e.turma.id, SUM(e.pontosAtribuidos) FROM Entrega e "
+                  + "WHERE e.estado = pt.ecopontos.modelo.EstadoEntrega.VALIDADA AND e.ronda = :ronda "
+                  + "GROUP BY e.turma.id"),
+    @NamedQuery(name = "Entrega.porRonda",
+            query = "SELECT e FROM Entrega e WHERE e.estado = pt.ecopontos.modelo.EstadoEntrega.VALIDADA "
+                  + "AND e.ronda = :ronda"),
     @NamedQuery(name = "Entrega.contarPorTurmaEDia",
             query = "SELECT COUNT(e) FROM Entrega e WHERE e.turma.id = :turmaId AND e.data = :data"),
 
@@ -91,6 +99,10 @@ public class Entrega {
     @Column(name = "PONTOS_ATRIBUIDOS")
     private Integer pontosAtribuidos;
 
+    /** Número da ronda em que os pontos contaram (preenchido quando os pontos são calculados). */
+    @Column(name = "RONDA")
+    private Integer ronda;
+
     /** Ano e mês guardados à parte para as agregações GROUP BY (estatísticas e relatório). */
     @Column(name = "ANO")
     private int ano;
@@ -154,6 +166,8 @@ public class Entrega {
     public void setPesoKg(BigDecimal pesoKg) { this.pesoKg = pesoKg; }
     public EstadoEntrega getEstado() { return estado; }
     public void setEstado(EstadoEntrega estado) { this.estado = estado; }
+    public Integer getRonda() { return ronda; }
+    public void setRonda(Integer ronda) { this.ronda = ronda; }
     public Integer getPontosAtribuidos() { return pontosAtribuidos; }
     public void setPontosAtribuidos(Integer pontosAtribuidos) { this.pontosAtribuidos = pontosAtribuidos; }
     public int getAno() { return ano; }
