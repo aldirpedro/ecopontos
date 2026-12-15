@@ -1,0 +1,37 @@
+<?xml version='1.0' encoding='UTF-8'?><!-- Published by XML-WS Runtime (https://github.com/eclipse-ee4j/metro-jax-ws). Runtime's version is Eclipse Metro/4.0.7 (UNKNOWN-97cda99; 2026-06-05T17:11:52+0000) XMLWS-Impl/4.0.5 XMLWS-API/4.0.3 XMLB-Impl/4.0.9 XMLB-API/4.0.5 git-revision#97cda99. --><xs:schema xmlns:tns="http://ecopontos.pt/relatorio" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="1.0" targetNamespace="http://ecopontos.pt/relatorio">
+
+<xs:element name="relatorioMensal" type="tns:relatorioMensal"/>
+
+<xs:element name="relatorioMensalResponse" type="tns:relatorioMensalResponse"/>
+
+<xs:complexType name="relatorioMensal">
+<xs:sequence>
+<xs:element name="mes" type="xs:int"/>
+<xs:element name="ano" type="xs:int"/>
+</xs:sequence>
+</xs:complexType>
+
+<xs:complexType name="relatorioMensalResponse">
+<xs:sequence>
+<xs:element name="relatorio" type="tns:dadosRelatorio" minOccurs="0"/>
+</xs:sequence>
+</xs:complexType>
+
+<xs:complexType name="dadosRelatorio">
+<xs:sequence>
+<xs:element name="mes" type="xs:int"/>
+<xs:element name="ano" type="xs:int"/>
+<xs:element name="totalKg" type="xs:decimal" minOccurs="0"/>
+<xs:element name="totalEntregas" type="xs:long"/>
+<xs:element name="linha" type="tns:linhaRelatorio" minOccurs="0" maxOccurs="unbounded"/>
+</xs:sequence>
+</xs:complexType>
+
+<xs:complexType name="linhaRelatorio">
+<xs:sequence>
+<xs:element name="material" type="xs:string" minOccurs="0"/>
+<xs:element name="entregas" type="xs:long"/>
+<xs:element name="kg" type="xs:decimal" minOccurs="0"/>
+</xs:sequence>
+</xs:complexType>
+</xs:schema>

@@ -1,0 +1,12 @@
+<!-- POST http://localhost:8080/ecopontos/RelatorioWS   (Content-Type: text/xml)
+     No SoapUI: New SOAP Project -> Initial WSDL: http://localhost:8080/ecopontos/RelatorioWS?wsdl -->
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/"
+                  xmlns:rel="http://ecopontos.pt/relatorio">
+   <soapenv:Header/>
+   <soapenv:Body>
+      <rel:relatorioMensal>
+         <mes>11</mes>
+         <ano>2026</ano>
+      </rel:relatorioMensal>
+   </soapenv:Body>
+</soapenv:Envelope>
