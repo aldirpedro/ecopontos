@@ -17,6 +17,7 @@ histórico de commits dele (`git subtree`, pasta `interface/`; tag `etapa-2`).
 ## Entrega
 
 - Código: este repositório.
+- Resumo dos tópicos estudados: [`docs/resumo-topicos.md`](docs/resumo-topicos.md).
 - Ficheiro `.zip` pedido pelo professor: [`ecopontos-entrega.zip`](ecopontos-entrega.zip), na raiz
   (cópia do repositório sem `target/` nem `node_modules/`).
 
@@ -181,6 +182,7 @@ válido 8 h, apagado no logout).
 
 ## Documentação (`docs/`)
 
+- [`resumo-topicos.md`](docs/resumo-topicos.md) — **resumo dos tópicos** (JPA, EJB/CDI, JAX-RS, JMS, SOAP, segurança): o que entendi e onde está no código
 - `diagrama-er.md` — diagrama entidade-relação
 - `postman.json` — coleção Postman
 - `RelatorioWS.wsdl` + `RelatorioWS.xsd` — contrato SOAP
