@@ -62,10 +62,11 @@ public class DadosIniciais {
         Delegado carla = persist(new Delegado("Carla Sousa", "carla@escola.pt", tis));
         Delegado diogo = persist(new Delegado("Diogo Ramos", "diogo@escola.pt", ct));
 
-        String pw = hash.generate(PASSWORD_TESTE.toCharArray());
-        persist(new Utilizador("professor@escola.pt", pw, Papel.PROFESSOR, null));
+        // Um hash por conta: cada generate() usa um salt aleatório diferente
+        persist(new Utilizador("professor@escola.pt", hash.generate(PASSWORD_TESTE.toCharArray()),
+                Papel.PROFESSOR, null));
         for (Delegado d : List.of(ana, bruno, carla, diogo)) {
-            persist(new Utilizador(d.getEmail(), pw, Papel.DELEGADO, d));
+            persist(new Utilizador(d.getEmail(), hash.generate(PASSWORD_TESTE.toCharArray()), Papel.DELEGADO, d));
         }
 
         persist(new Cracha("Primeiros 100 kg", "A turma já recolheu 100 kg de recicláveis.",
