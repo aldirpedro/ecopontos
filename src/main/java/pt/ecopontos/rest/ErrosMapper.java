@@ -41,7 +41,13 @@ public class ErrosMapper implements ExceptionMapper<Throwable> {
         }
         if (causa instanceof WebApplicationException wae) {
             int status = wae.getResponse().getStatus();
-            return erro(status, status == 404 ? "Recurso não encontrado." : wae.getMessage());
+            return erro(status, switch (status) {
+                case 401 -> "É preciso iniciar sessão.";
+                case 403 -> "Não tem permissão para esta operação.";
+                case 404 -> "Recurso não encontrado.";
+                case 405 -> "Método HTTP não permitido neste recurso.";
+                default -> wae.getMessage();
+            });
         }
         LOG.log(Level.SEVERE, "Erro inesperado na API", ex);
         return erro(500, "Erro interno. Tente novamente mais tarde.");

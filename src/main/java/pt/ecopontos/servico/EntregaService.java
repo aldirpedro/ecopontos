@@ -73,6 +73,7 @@ public class EntregaService {
         e.setTurma(delegado.getTurma());   // a turma vem do servidor, nunca do cliente
         e.setEstado(EstadoEntrega.PENDENTE); // RN1: ainda não conta para o ranking
         em.persist(e);
+        em.flush(); // gera o id (IDENTITY) para a resposta 201 + Location
         return EntregaDTO.de(e);
     }
 

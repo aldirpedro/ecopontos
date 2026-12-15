@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EcoPontos — Professor</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+<header><h1>♻️ EcoPontos — Professor</h1><nav></nav></header>
+<main>
+  <section>
+    <h2>Entregas pendentes</h2>
+    <div id="msg"></div>
+    <table>
+      <thead><tr><th>Data</th><th>Turma</th><th>Material</th><th>Kg</th><th>Delegado</th><th></th></tr></thead>
+      <tbody id="pendentes"></tbody>
+    </table>
+  </section>
+  <section>
+    <h2>Materiais e pontos por kg</h2>
+    <table>
+      <thead><tr><th>Material</th><th>Pontos/kg</th><th></th></tr></thead>
+      <tbody id="materiais"></tbody>
+    </table>
+    <form id="formMaterial">
+      <label>Novo material <input id="novoNome" required maxlength="40"></label>
+      <label>Pontos por kg <input type="number" id="novoPontos" min="0" max="1000" required></label>
+      <button type="submit">Adicionar</button>
+    </form>
+  </section>
+  <section>
+    <h2>Estatísticas</h2>
+    <h3>Por material</h3>
+    <table><thead><tr><th>Material</th><th>Entregas</th><th>Kg</th><th>Pontos</th><th></th></tr></thead><tbody id="estMaterial"></tbody></table>
+    <h3>Por mês</h3>
+    <table><thead><tr><th>Mês</th><th>Entregas</th><th>Kg</th><th>Pontos</th></tr></thead><tbody id="estMes"></tbody></table>
+    <p><button id="btnVerificacao" class="secundario">Correr verificação diária agora (RN3 bónus + RN5 crachás)</button></p>
+  </section>
+</main>
+<script src="js/api.js"></script>
+<script src="js/professor.js"></script>
+</body>
+</html>

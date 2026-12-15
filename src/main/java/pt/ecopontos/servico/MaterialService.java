@@ -32,6 +32,7 @@ public class MaterialService {
         }
         Material m = new Material(dto.nome().trim(), dto.pontosPorKg());
         em.persist(m);
+        em.flush(); // gera o id
         return MaterialDTO.de(m);
     }
 

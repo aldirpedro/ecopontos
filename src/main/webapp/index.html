@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EcoPontos — Ranking</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+<header>
+  <h1>♻️ EcoPontos</h1>
+  <span class="ao-vivo" id="aoVivo">a ligar…</span>
+  <nav></nav>
+</header>
+<main>
+  <section>
+    <h2>Ranking das turmas</h2>
+    <table>
+      <thead><tr><th>#</th><th>Turma</th><th>Pontos</th><th>Kg</th><th>Crachás</th></tr></thead>
+      <tbody id="ranking"></tbody>
+    </table>
+  </section>
+  <section>
+    <h2>Crachás</h2>
+    <table>
+      <thead><tr><th>Crachá</th><th>Critério</th><th>Turmas</th></tr></thead>
+      <tbody id="crachas"></tbody>
+    </table>
+  </section>
+</main>
+<script src="js/api.js"></script>
+<script src="js/ranking.js"></script>
+</body>
+</html>
