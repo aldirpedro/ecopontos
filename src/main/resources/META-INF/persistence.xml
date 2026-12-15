@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<persistence version="3.2"
+             xmlns="https://jakarta.ee/xml/ns/persistence"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xsi:schemaLocation="https://jakarta.ee/xml/ns/persistence https://jakarta.ee/xml/ns/persistence/persistence_3_2.xsd">
+
+    <!-- JTA: as transações são geridas pelos EJB. -->
+    <persistence-unit name="ecopontosPU" transaction-type="JTA">
+        <!-- Base de dados por defeito do GlassFish (Java DB/Derby, jdbc/__default).
+             Arrancar antes com: asadmin start-database -->
+        <jta-data-source>java:comp/DefaultDataSource</jta-data-source>
+
+        <class>pt.ecopontos.modelo.Turma</class>
+        <class>pt.ecopontos.modelo.Material</class>
+        <class>pt.ecopontos.modelo.Entrega</class>
+        <class>pt.ecopontos.modelo.Delegado</class>
+        <class>pt.ecopontos.modelo.Cracha</class>
+        <class>pt.ecopontos.modelo.Utilizador</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+
+        <properties>
+            <!-- Cria as tabelas que faltam e mantém os dados entre reinícios do servidor. -->
+            <property name="eclipselink.ddl-generation" value="create-or-extend-tables"/>
+            <property name="eclipselink.ddl-generation.output-mode" value="database"/>
+            <property name="eclipselink.logging.level" value="INFO"/>
+            <!-- Para ver o SQL gerado pelo JPA, mudar para FINE: -->
+            <property name="eclipselink.logging.level.sql" value="INFO"/>
+        </properties>
+    </persistence-unit>
+</persistence>
