@@ -17,9 +17,9 @@ import java.time.LocalDateTime;
             query = "SELECT e FROM Entrega e WHERE e.estado = :estado ORDER BY e.data, e.id"),
     @NamedQuery(name = "Entrega.todas",
             query = "SELECT e FROM Entrega e ORDER BY e.data DESC, e.id DESC"),
-    // RN4: quantas entregas a turma já registou nesse dia
+    // RN4: quantas entregas a turma já registou nesse dia (todas, incluindo rejeitadas)
     @NamedQuery(name = "Entrega.contarPorTurmaEDia",
-            query = "SELECT COUNT(e) FROM Entrega e WHERE e.turma.id = :turmaId AND e.data = :data AND e.estado <> :rejeitada"),
+            query = "SELECT COUNT(e) FROM Entrega e WHERE e.turma.id = :turmaId AND e.data = :data"),
 
     // ---- Consultas de agregação (SUM, COUNT, GROUP BY) ----
 
@@ -27,7 +27,8 @@ import java.time.LocalDateTime;
     @NamedQuery(name = "Entrega.ranking",
             query = "SELECT t.id, t.nome, t.ano, t.pontosBonus, COALESCE(SUM(e.pontosAtribuidos), 0), COALESCE(SUM(e.pesoKg), 0) "
                   + "FROM Turma t LEFT JOIN t.entregas e ON e.estado = pt.ecopontos.modelo.EstadoEntrega.VALIDADA "
-                  + "GROUP BY t.id, t.nome, t.ano, t.pontosBonus"),
+                  + "GROUP BY t.id, t.nome, t.ano, t.pontosBonus "
+                  + "ORDER BY COALESCE(SUM(e.pontosAtribuidos), 0) + t.pontosBonus DESC, t.nome"),
     // Estatísticas por material (US06)
     @NamedQuery(name = "Entrega.estatisticasPorMaterial",
             query = "SELECT m.nome, COUNT(e), COALESCE(SUM(e.pesoKg), 0), COALESCE(SUM(e.pontosAtribuidos), 0) "

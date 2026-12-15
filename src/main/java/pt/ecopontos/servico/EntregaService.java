@@ -1,0 +1,167 @@
+package pt.ecopontos.servico;
+
+import jakarta.ejb.Stateless;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.logging.Logger;
+import pt.ecopontos.dto.EntregaDTO;
+import pt.ecopontos.dto.NovaEntregaDTO;
+import pt.ecopontos.modelo.*;
+
+/**
+ * Regras de negócio das entregas (EJB sem estado, transacional).
+ * RN1 – só conta para o ranking depois de validada
+ * RN2 – pontos = peso × pontos/kg (arredondado)
+ * RN4 – peso entre 0,1 e 50 kg; máx. 3 entregas/turma/dia
+ */
+@Stateless
+public class EntregaService {
+
+    private static final Logger LOG = Logger.getLogger(EntregaService.class.getName());
+
+    @PersistenceContext(unitName = "ecopontosPU")
+    private EntityManager em;
+
+    @Inject
+    private CalculadoraPontos calculadora;
+
+    @Inject
+    private CrachaService crachaService;
+
+    // ------------------------------------------------------------------ US02
+
+    /** Regista uma entrega PENDENTE para a turma do delegado autenticado. */
+    public EntregaDTO registar(String emailDelegado, NovaEntregaDTO pedido) {
+        Delegado delegado = delegadoDe(emailDelegado);
+        if (pedido == null || pedido.materialId() == null) {
+            throw new RegraNegocioException("O material é obrigatório.");
+        }
+        Material material = em.find(Material.class, pedido.materialId());
+        if (material == null) {
+            throw new RegraNegocioException(404, "Material inexistente: " + pedido.materialId());
+        }
+        LocalDate data = pedido.data() != null ? pedido.data() : LocalDate.now();
+        if (data.isAfter(LocalDate.now())) {
+            throw new RegraNegocioException("A data da entrega não pode ser no futuro.");
+        }
+
+        calculadora.validarPeso(pedido.pesoKg());                                   // RN4 (peso)
+        long nesseDia = em.createNamedQuery("Entrega.contarPorTurmaEDia", Long.class)
+                .setParameter("turmaId", delegado.getTurma().getId())
+                .setParameter("data", data)
+                .getSingleResult();
+        calculadora.validarLimiteDiario(nesseDia);                                  // RN4 (3/dia)
+
+        Entrega e = new Entrega();
+        e.setData(data);
+        e.setPesoKg(pedido.pesoKg());
+        e.setMaterial(material);
+        e.setDelegado(delegado);
+        e.setTurma(delegado.getTurma());   // a turma vem do servidor, nunca do cliente
+        e.setEstado(EstadoEntrega.PENDENTE); // RN1: ainda não conta para o ranking
+        em.persist(e);
+        return EntregaDTO.de(e);
+    }
+
+    // ------------------------------------------------------------------ US03
+
+    public List<EntregaDTO> historicoDoDelegado(String emailDelegado) {
+        Delegado d = delegadoDe(emailDelegado);
+        return em.createNamedQuery("Entrega.porTurma", Entrega.class)
+                .setParameter("turmaId", d.getTurma().getId())
+                .getResultStream().map(EntregaDTO::de).toList();
+    }
+
+    public List<EntregaDTO> listar(EstadoEntrega estado) {
+        var q = estado == null
+                ? em.createNamedQuery("Entrega.todas", Entrega.class)
+                : em.createNamedQuery("Entrega.porEstado", Entrega.class).setParameter("estado", estado);
+        return q.getResultStream().map(EntregaDTO::de).toList();
+    }
+
+    public EntregaDTO obter(Long id) {
+        return EntregaDTO.de(entrega(id));
+    }
+
+    /** Um delegado só pode ver entregas da sua turma. */
+    public void verificarAcessoDelegado(String emailDelegado, Long entregaId) {
+        if (!entrega(entregaId).getTurma().getId().equals(delegadoDe(emailDelegado).getTurma().getId())) {
+            throw new RegraNegocioException(403, "Esta entrega não é da sua turma.");
+        }
+    }
+
+    // ------------------------------------------------------------------ US04
+
+    /** RN1: o professor valida; os pontos são calculados a seguir (RN2). */
+    public EntregaDTO validar(Long id) {
+        Entrega e = pendente(id);
+        e.setEstado(EstadoEntrega.VALIDADA);
+        e.setDecididaEm(LocalDateTime.now());
+        em.flush();
+        processarPontos(e.getId());
+        return EntregaDTO.de(e);
+    }
+
+    public EntregaDTO rejeitar(Long id) {
+        Entrega e = pendente(id);
+        e.setEstado(EstadoEntrega.REJEITADA);
+        e.setDecididaEm(LocalDateTime.now());
+        e.setPontosAtribuidos(0);
+        return EntregaDTO.de(e);
+    }
+
+    /** O delegado pode apagar uma entrega da sua turma enquanto estiver PENDENTE. */
+    public void eliminar(String emailDelegado, Long id) {
+        verificarAcessoDelegado(emailDelegado, id);
+        Entrega e = pendente(id);
+        em.remove(e);
+    }
+
+    /**
+     * RN2: calcula os pontos de uma entrega validada, atualiza o total
+     * da turma e verifica crachás (RN5).
+     */
+    public void processarPontos(Long entregaId) {
+        Entrega e = entrega(entregaId);
+        if (e.getEstado() != EstadoEntrega.VALIDADA || e.getPontosAtribuidos() != null) {
+            return; // nada a fazer (ou já processada: a operação é idempotente)
+        }
+        int pontos = calculadora.calcularPontos(e.getPesoKg(), e.getMaterial().getPontosPorKg());
+        e.setPontosAtribuidos(pontos);
+        em.flush();
+        crachaService.recalcularTotal(e.getTurma());
+        crachaService.verificarCrachas(e.getTurma());
+        LOG.info(() -> "Entrega " + entregaId + " validada: +" + pontos + " pontos para " + e.getTurma().getNome());
+    }
+
+    // ------------------------------------------------------------------ auxiliares
+
+    private Entrega entrega(Long id) {
+        Entrega e = em.find(Entrega.class, id);
+        if (e == null) {
+            throw new RegraNegocioException(404, "Entrega inexistente: " + id);
+        }
+        return e;
+    }
+
+    private Entrega pendente(Long id) {
+        Entrega e = entrega(id);
+        if (e.getEstado() != EstadoEntrega.PENDENTE) {
+            throw new RegraNegocioException(409, "A entrega " + id + " já está " + e.getEstado() + ".");
+        }
+        return e;
+    }
+
+    private Delegado delegadoDe(String email) {
+        List<Utilizador> u = em.createNamedQuery("Utilizador.porEmail", Utilizador.class)
+                .setParameter("email", email).getResultList();
+        if (u.isEmpty() || u.get(0).getDelegado() == null) {
+            throw new RegraNegocioException(403, "Só um delegado de turma pode fazer esta operação.");
+        }
+        return u.get(0).getDelegado();
+    }
+}
