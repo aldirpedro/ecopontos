@@ -32,6 +32,10 @@ public class Utilizador {
     @Column(length = 10, nullable = false)
     private Papel papel;
 
+    /** Nome a mostrar (professores; para delegados usa-se o nome do Delegado). */
+    @Column(length = 80)
+    private String nome;
+
     /** Só para DELEGADO: liga a conta ao delegado (e, por ele, à turma). */
     @OneToOne
     @JoinColumn(name = "DELEGADO_ID")
@@ -47,6 +51,14 @@ public class Utilizador {
         this.delegado = delegado;
     }
 
+    public String getNomeVisivel() {
+        if (delegado != null) {
+            return delegado.getNome();
+        }
+        return nome != null && !nome.isBlank() ? nome : "Professor(a)";
+    }
+    public String getNome() { return nome; }
+    public void setNome(String nome) { this.nome = nome; }
     public Long getId() { return id; }
     public String getEmail() { return email; }
     public String getPasswordHash() { return passwordHash; }

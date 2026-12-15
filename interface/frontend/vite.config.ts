@@ -6,6 +6,10 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
-  server: { port: 5173 },
+  server: {
+    port: 5173,
+    // Modo API em desenvolvimento: reencaminha /ecopontos para o GlassFish (evita CORS)
+    proxy: { '/ecopontos': { target: 'http://localhost:8080', ws: true } },
+  },
   test: { environment: 'node' },
 } as never);

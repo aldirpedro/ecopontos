@@ -10,6 +10,7 @@ import jakarta.ws.rs.core.SecurityContext;
 import jakarta.ws.rs.core.UriInfo;
 import java.util.List;
 import pt.ecopontos.dto.EntregaDTO;
+import pt.ecopontos.dto.MotivoDTO;
 import pt.ecopontos.dto.NovaEntregaDTO;
 import pt.ecopontos.modelo.EstadoEntrega;
 import pt.ecopontos.servico.EntregaService;
@@ -65,14 +66,14 @@ public class EntregaResource {
     @RolesAllowed("PROFESSOR")
     public Response validar(@PathParam("id") Long id) {                          // US04
         // 202 Accepted: validada já, pontos calculados segundos depois pelo MDB (JMS)
-        return Response.accepted(entregas.validar(id)).build();
+        return Response.accepted(entregas.validar(id, utilizador())).build();
     }
 
     @PUT
     @Path("{id}/rejeitar")
     @RolesAllowed("PROFESSOR")
-    public EntregaDTO rejeitar(@PathParam("id") Long id) {                       // US04
-        return entregas.rejeitar(id);
+    public EntregaDTO rejeitar(@PathParam("id") Long id, MotivoDTO motivo) {     // US04
+        return entregas.rejeitar(id, utilizador(), motivo != null ? motivo.motivo() : null);
     }
 
     @DELETE

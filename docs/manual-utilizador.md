@@ -1,6 +1,16 @@
 # Manual de utilizador — EcoPontos
 
-Endereço: <http://localhost:8080/ecopontos>
+Endereço da interface principal (React, feita pelo Miguel): <http://localhost:8080/ecopontos/app/>
+
+- **Visitante:** página inicial e **Ranking** (pódio, classificação, atualização em tempo real).
+- **Delegado** (ex.: `ana@escola.pt` / `eco123`): *A minha turma* (meta de 1000 pontos, posição,
+  registos), *Registar material* (material, kg, data e observações) e *Histórico* (só a sua turma).
+- **Professor** (`professor@escola.pt` / `eco123`): *Validação* (aprovar ou rejeitar com motivo),
+  *Painel geral* (totais, gráficos, evolução) e *Histórico* de todas as turmas.
+
+Os pontos de um registo aprovado aparecem alguns segundos depois (são calculados em segundo plano).
+
+As páginas simples abaixo (usadas para testar a API) continuam em <http://localhost:8080/ecopontos>.
 
 ## Visitante (sem login)
 1. Abra a página inicial: vê o **ranking das turmas** (🥇🥈🥉 para os 3 primeiros), os pontos,

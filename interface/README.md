@@ -1,5 +1,9 @@
 # Eco Pontos 🌱 — Interface web
 
+> **Integrado no projeto EcoPontos** (ver o [README principal](../README.md)). Com o backend no
+> GlassFish, esta interface está em `http://localhost:8080/ecopontos/app/` (modo API, gerada com
+> `npm run build:glassfish`). Os comandos abaixo correm-se dentro de `interface/frontend`.
+
 Plataforma escolar de incentivo à reciclagem: quatro turmas competem pela recolha de papel,
 plástico, vidro e pilhas. Frontend em **React + TypeScript + Vite**, preparado para o backend
 **Java 25 / Jakarta EE 11 / GlassFish 8 / PostgreSQL 18**.

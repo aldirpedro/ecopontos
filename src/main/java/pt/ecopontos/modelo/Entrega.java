@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -102,6 +103,20 @@ public class Entrega {
     @Column(name = "DECIDIDA_EM")
     private LocalDateTime decididaEm;
 
+    /** Nome de quem validou ou rejeitou (professor). */
+    @Column(name = "DECIDIDA_POR", length = 80)
+    private String decididaPor;
+
+    /** Observações do delegado (opcional). */
+    @Size(max = 255)
+    @Column(length = 255)
+    private String observacoes;
+
+    /** Motivo indicado pelo professor quando rejeita. */
+    @Size(max = 255)
+    @Column(name = "MOTIVO_REJEICAO", length = 255)
+    private String motivoRejeicao;
+
     /** N—1 Turma */
     @NotNull
     @ManyToOne(optional = false)
@@ -146,6 +161,12 @@ public class Entrega {
     public LocalDateTime getRegistadaEm() { return registadaEm; }
     public LocalDateTime getDecididaEm() { return decididaEm; }
     public void setDecididaEm(LocalDateTime decididaEm) { this.decididaEm = decididaEm; }
+    public String getDecididaPor() { return decididaPor; }
+    public void setDecididaPor(String decididaPor) { this.decididaPor = decididaPor; }
+    public String getObservacoes() { return observacoes; }
+    public void setObservacoes(String observacoes) { this.observacoes = observacoes; }
+    public String getMotivoRejeicao() { return motivoRejeicao; }
+    public void setMotivoRejeicao(String motivoRejeicao) { this.motivoRejeicao = motivoRejeicao; }
     public Turma getTurma() { return turma; }
     public void setTurma(Turma turma) { this.turma = turma; }
     public Material getMaterial() { return material; }

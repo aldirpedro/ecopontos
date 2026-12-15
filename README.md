@@ -7,14 +7,25 @@ Projeto integrador da UFCD 10791 (Jakarta EE).
 
 | Nome | Papéis que desempenhou | Contribuições principais |
 |------|------------------------|--------------------------|
-| Aldir Pedro | Backend | JPA, EJB/CDI, REST, JMS, SOAP, segurança |
-| _(nome do colega)_ | _(a preencher)_ | _(a preencher: frontend, servidor…)_ |
+| Aldir Pedro | Backend e integração | JPA, EJB/CDI, REST, JMS, SOAP, WebSocket, segurança; API `/api/app` que liga a interface ao backend |
+| Miguel Dala | Frontend e servidor | Interface web em React + TypeScript (pasta [`interface/`](interface/)), instalação do GlassFish, modo de demonstração, testes da interface |
+
+O trabalho foi feito em paralelo, cada um na sua máquina. A interface do Miguel vem do repositório
+[MiguelDala/Eco-pontos](https://github.com/MiguelDala/Eco-pontos) e foi juntada a este com o
+histórico de commits dele (`git subtree`, pasta `interface/`; tag `etapa-2`).
+
+## Entrega
+
+- Código: este repositório.
+- Ficheiro `.zip` pedido pelo professor: [`ecopontos-entrega.zip`](ecopontos-entrega.zip), na raiz
+  (cópia do repositório sem `target/` nem `node_modules/`).
 
 ## Arquitetura
 
 ```
-Apresentação (HTML/CSS/JS)  →  API (JAX-RS, SOAP, WebSockets)
-        →  Negócio (EJB, CDI, JMS)  →  Persistência (JPA)  →  Base de dados (Java DB/Derby)
+Apresentação (interface React do Miguel + páginas HTML/JS simples)
+        →  API (JAX-RS, SOAP, WebSockets)  →  Negócio (EJB, CDI, JMS)
+        →  Persistência (JPA)  →  Base de dados (Java DB/Derby)
 ```
 
 | Camada | Pacote | Conteúdo |
@@ -25,8 +36,10 @@ Apresentação (HTML/CSS/JS)  →  API (JAX-RS, SOAP, WebSockets)
 | API REST | `pt.ecopontos.rest` | Recursos JAX-RS, DTOs (`pt.ecopontos.dto`) e `ErrosMapper` |
 | SOAP | `pt.ecopontos.soap` | `RelatorioWS` (JAX-WS) |
 | Tempo real | `pt.ecopontos.websocket` | `RankingEndpoint` (`/ws/ranking`) |
-| Segurança | `pt.ecopontos.seguranca` | Jakarta Security (mecanismo + identity store), filtros |
-| Frontend | `src/main/webapp` | `index.html`, `login.html`, `delegado.html`, `professor.html` |
+| Segurança | `pt.ecopontos.seguranca` | Jakarta Security (mecanismo + identity store), sessões da interface (`SessoesApp`), filtros |
+| Ligação à interface | `pt.ecopontos.interfaceweb` | `InterfaceResource` (`/api/app/...`) e `InterfaceService`: traduzem o contrato da interface (`interface/docs/ENDPOINTS.md`) para os serviços acima, sem duplicar regras |
+| Interface principal | `interface/frontend` (código) → `src/main/webapp/app` (versão compilada) | React + TypeScript + Vite, do Miguel. Servida pelo GlassFish em `/ecopontos/app/` |
+| Páginas simples | `src/main/webapp` | `index.html`, `login.html`, `delegado.html`, `professor.html` (usadas para testar a API) |
 
 ## Regras de pontuação
 
@@ -67,10 +80,27 @@ Testado com **JDK 25 (compila para Java 21)**, **Maven 3.10** e **Eclipse GlassF
    ```
    As tabelas são criadas automaticamente e, na primeira vez, são carregados dados de demonstração.
    Os dados **ficam guardados** entre reinícios do servidor.
-3. Abrir <http://localhost:8080/ecopontos>
+3. Abrir a interface: <http://localhost:8080/ecopontos/app/>
+   (as páginas simples de teste continuam em <http://localhost:8080/ecopontos>).
 4. Utilizadores de teste (palavra-passe `eco123`):
    - Professor: `professor@escola.pt`
    - Delegados: `ana@escola.pt` (12.ºTDS), `bruno@escola.pt` (11.ºTGPSI), `carla@escola.pt` (10.ºTIS), `diogo@escola.pt` (12.ºCT)
+
+### Interface (React) — só para quem a quiser alterar
+
+A versão compilada já está em `src/main/webapp/app`, por isso o passo 2 chega para a usar.
+Para mudar o código da interface é preciso o Node.js 20+:
+
+```bash
+cd interface/frontend
+npm ci
+npm test                  # 17 testes das regras da interface
+npm run build:glassfish   # compila para src/main/webapp/app (modo API, ficheiro .env.glassfish)
+```
+
+Depois, repetir o passo 2 (`mvn clean package` + `asadmin deploy`). Com `npm run dev` a interface
+abre em <http://localhost:5173>: por omissão em modo de demonstração (dados no browser) ou, com as
+variáveis indicadas em `interface/frontend/.env.example`, ligada ao GlassFish.
 
 > Nota: em cada novo deploy o log pode mostrar um aviso `X0Y32 ... TURMACRACHATURMAID`.
 > É o EclipseLink a tentar recriar uma chave estrangeira que já existe: não tem impacto.
@@ -125,7 +155,29 @@ Erros devolvem sempre JSON: `{"status": 409, "erro": "Conflict", "mensagem": "�
 **SOAP:** WSDL em <http://localhost:8080/ecopontos/RelatorioWS?wsdl> (cópia em `docs/RelatorioWS.wsdl`),
 operação `relatorioMensal(mes, ano)`; exemplo de pedido em `docs/soap-relatorio-request.xml`.
 
-**WebSocket:** `ws://localhost:8080/ecopontos/ws/ranking` envia o ranking (JSON) ao ligar e sempre que muda.
+**WebSocket:** `ws://localhost:8080/ecopontos/ws/ranking` envia o ranking (JSON) ao ligar e sempre que muda
+(nova entrega, validação com pontos calculados, rejeição). A interface React usa-o para se atualizar sozinha.
+
+### API da interface React (`/api/app`)
+
+Segue o contrato proposto pelo Miguel em [`interface/docs/ENDPOINTS.md`](interface/docs/ENDPOINTS.md).
+Autenticação: `POST /api/app/auth/login` com `{email, palavraPasse}` devolve `{utilizador, token}`; os
+pedidos seguintes levam `Authorization: Bearer <token>` (token aleatório, guardado só no servidor,
+válido 8 h, apagado no logout).
+
+| Método | Caminho | Acesso | Notas |
+|--------|---------|--------|-------|
+| POST | `/api/app/auth/login`, `/api/app/auth/logout` | público | 200 / 401; 204 |
+| GET | `/api/app/auth/me` | autenticado | utilizador da sessão |
+| GET | `/api/app/turmas`, `/api/app/turmas/{id}` | autenticado | pontos calculados no servidor, meta 1000 |
+| GET | `/api/app/materiais` | público | Papel, Plástico, Vidro, Pilhas (todos em kg) |
+| GET | `/api/app/registos?turmaId&material&estado&de&ate&pesquisa&pagina&tamanho` | autenticado | delegado: só a sua turma (imposto pelo servidor) |
+| POST | `/api/app/registos` | DELEGADO | chama `EntregaService.registar` (RN4) → 201 |
+| POST | `/api/app/registos/{id}/aprovar` | PROFESSOR | chama `EntregaService.validar` (JMS) / 409 |
+| POST | `/api/app/registos/{id}/rejeitar` | PROFESSOR | `{motivo}` obrigatório / 409 |
+| GET | `/api/app/ranking` | público | inclui posição anterior (▲▼) |
+| GET | `/api/app/estatisticas/resumo`, `/api/app/estatisticas/evolucao?dias=14` | autenticado | |
+| POST | `/api/app/auth/registo` | público | 403: o registo de contas ainda não existe no backend |
 
 ## Documentação (`docs/`)
 
@@ -135,14 +187,16 @@ operação `relatorioMensal(mes, ano)`; exemplo de pedido em `docs/soap-relatori
 - `soap-relatorio-request.xml` — pedido de exemplo para SoapUI
 - `seguranca.md` — checklist de segurança
 - `manual-utilizador.md` — manual de utilizador
+- `interface/docs/ENDPOINTS.md` — contrato da API pedido pela interface
+- `interface/docs/capturas/` — capturas de ecrã da interface
 
 ## Progresso por etapa
 
 | Etapa | Tag | Estado |
 |-------|-----|--------|
 | 1 Jakarta EE | `etapa-1` | ✅ |
-| 2 HTML/CSS/JS | — | parte do colega (a integrar) |
-| 3 Servlets/JSP | — | parte do colega (a integrar) |
+| 2 HTML/CSS/JS | `etapa-2` | ✅ interface React + TypeScript (Miguel), ligada ao backend |
+| 3 Servlets/JSP | — | ❌ não feito: a interface fala com o servidor por REST (JAX-RS) em vez de JSP |
 | 4 JPA | `etapa-4` | ✅ |
 | 5 EJB | `etapa-5` | ✅ |
 | 6 JAX-RS | `etapa-6` | ✅ |
@@ -150,6 +204,15 @@ operação `relatorioMensal(mes, ano)`; exemplo de pedido em `docs/soap-relatori
 | 8 JMS | `etapa-8` | ✅ |
 | 9 SOAP | `etapa-9` | ✅ |
 | 10 Segurança | `etapa-10` | ✅ |
+
+## Limitações conhecidas
+
+- **Rondas:** a interface mostra "Ronda 1" e o texto sobre rondas, mas o backend ainda não reinicia os
+  pontos quando uma turma chega à meta (uma turma pode passar dos 100%).
+- **Criar conta com o email da escola:** a página existe na interface, mas o backend ainda não tem
+  este registo. As contas são as do `DadosIniciais` e a lista de pedidos de conta aparece vazia.
+- Os materiais que o professor criar além dos quatro iniciais funcionam na API `/api/entregas`, mas
+  não aparecem na interface React (ela só tem cores e ícones para os quatro).
 
 ## Uso de IA
 
@@ -159,7 +222,9 @@ corremos os testes no GlassFish e corrigimos os problemas encontrados, por exemp
 
 - conflito de nomes de tipos XML no serviço SOAP (`@XmlType`);
 - `id` em falta nas respostas 201 (faltava `em.flush()` com `IDENTITY`);
-- envio do ranking por WebSocket depois do commit (evento CDI `AFTER_SUCCESS` + executor gerido).
+- envio do ranking por WebSocket depois do commit (evento CDI `AFTER_SUCCESS` + executor gerido);
+- integração da interface do Miguel: API `/api/app` com o formato que ela espera, sessões por token,
+  CSP ajustada às fontes da interface e "Rejeitado por undefined" em registos antigos sem professor.
 
 ## Glossário do projeto
 

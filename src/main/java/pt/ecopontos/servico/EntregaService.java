@@ -72,8 +72,13 @@ public class EntregaService {
         e.setDelegado(delegado);
         e.setTurma(delegado.getTurma());   // a turma vem do servidor, nunca do cliente
         e.setEstado(EstadoEntrega.PENDENTE); // RN1: ainda não conta para o ranking
+        if (pedido.observacoes() != null && !pedido.observacoes().isBlank()) {
+            String obs = pedido.observacoes().trim();
+            e.setObservacoes(obs.length() > 255 ? obs.substring(0, 255) : obs);
+        }
         em.persist(e);
         em.flush(); // gera o id (IDENTITY) para a resposta 201 + Location
+        rankingAlterado.fire(new RankingAlterado(e.getTurma().getId())); // avisa os browsers
         return EntregaDTO.de(e);
     }
 
@@ -110,19 +115,26 @@ public class EntregaService {
      * RN1: o professor valida. A resposta é imediata; os pontos (RN2) são
      * calculados em segundo plano pelo MDB que recebe a mensagem JMS.
      */
-    public EntregaDTO validar(Long id) {
+    public EntregaDTO validar(Long id, String emailProfessor) {
         Entrega e = pendente(id);
         e.setEstado(EstadoEntrega.VALIDADA);
         e.setDecididaEm(LocalDateTime.now());
+        e.setDecididaPor(nomeDe(emailProfessor));
         pontosProdutor.entregaValidada(e.getId()); // enviada só após o commit
         return EntregaDTO.de(e);
     }
 
-    public EntregaDTO rejeitar(Long id) {
+    public EntregaDTO rejeitar(Long id, String emailProfessor, String motivo) {
         Entrega e = pendente(id);
         e.setEstado(EstadoEntrega.REJEITADA);
         e.setDecididaEm(LocalDateTime.now());
+        e.setDecididaPor(nomeDe(emailProfessor));
         e.setPontosAtribuidos(0);
+        if (motivo != null && !motivo.isBlank()) {
+            String m = motivo.trim();
+            e.setMotivoRejeicao(m.length() > 255 ? m.substring(0, 255) : m);
+        }
+        rankingAlterado.fire(new RankingAlterado(e.getTurma().getId()));
         return EntregaDTO.de(e);
     }
 
@@ -130,7 +142,9 @@ public class EntregaService {
     public void eliminar(String emailDelegado, Long id) {
         verificarAcessoDelegado(emailDelegado, id);
         Entrega e = pendente(id);
+        Long turmaId = e.getTurma().getId();
         em.remove(e);
+        rankingAlterado.fire(new RankingAlterado(turmaId));
     }
 
     /**
@@ -167,6 +181,19 @@ public class EntregaService {
             throw new RegraNegocioException(409, "A entrega " + id + " já está " + e.getEstado() + ".");
         }
         return e;
+    }
+
+    /** Nome a mostrar de quem decidiu (o professor não tem entidade Delegado). */
+    private String nomeDe(String email) {
+        if (email == null) {
+            return null;
+        }
+        List<Utilizador> u = em.createNamedQuery("Utilizador.porEmail", Utilizador.class)
+                .setParameter("email", email).getResultList();
+        if (u.isEmpty()) {
+            return email;
+        }
+        return u.get(0).getDelegado() != null ? u.get(0).getDelegado().getNome() : u.get(0).getNomeVisivel();
     }
 
     private Delegado delegadoDe(String email) {

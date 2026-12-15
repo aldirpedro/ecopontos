@@ -19,7 +19,7 @@ export function NovoRegisto() {
         : <RegistrationForm materiais={materiais.dados} turmaNome={utilizador!.turmaNome ?? ''} delegadoNome={utilizador!.nome} />}
       <aside className="dica-seguranca">
         <ShieldAlert size={18} aria-hidden />
-        <p><strong>Pilhas:</strong> contar as unidades sem as abrir nem misturar com outros resíduos e entregá-las sempre no pilhão.</p>
+        <p><strong>Pilhas:</strong> pesar (em kg) sem as abrir nem misturar com outros resíduos e entregá-las sempre no pilhão.</p>
       </aside>
     </div>
   );

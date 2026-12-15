@@ -67,6 +67,7 @@ function ligarMenu() {
   nav.replaceChildren();
   const link = (href, texto) => { const a = document.createElement('a'); a.href = href; a.textContent = texto; nav.appendChild(a); };
   link('index.html', 'Ranking');
+  link('app/', 'Interface completa');
   if (u && u.papel === 'DELEGADO') link('delegado.html', 'A minha turma');
   if (u && u.papel === 'PROFESSOR') link('professor.html', 'Professor');
   if (u) {

@@ -21,7 +21,9 @@ public class CabecalhosSegurancaFilter implements Filter {
         r.setHeader("X-Frame-Options", "DENY");
         r.setHeader("Referrer-Policy", "no-referrer");
         r.setHeader("Content-Security-Policy",
-                "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; style-src 'self'; script-src 'self'");
+                "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data:; "
+                        + "style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; "
+                        + "script-src 'self'; frame-ancestors 'none'");
         chain.doFilter(req, res);
     }
 }

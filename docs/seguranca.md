@@ -17,11 +17,15 @@
 | 13 | Mensagem de login genérica | "Email ou palavra-passe inválidos." (não diz qual falhou) e verifica um hash mesmo quando o email não existe | `EcoIdentityStore` |
 | 14 | Cookie de sessão protegido | `http-only`, só por cookie | `web.xml` |
 | 15 | Serviço SOAP sem dados pessoais | Devolve só totais por material | `RelatorioWS` |
+| 16 | Sessões da interface React sem palavra-passe no browser | Depois do login o browser só guarda um token aleatório de 256 bits (`Authorization: Bearer`); o servidor guarda-o em memória, expira em 8 h e é apagado no logout | `SessoesApp`, `EcoAuthMechanism`, `InterfaceResource` |
+| 17 | A interface não decide permissões | Aprovar/rejeitar, a turma do registo e o filtro "só a minha turma" são impostos no servidor (`/api/app`), mesmo que o cliente envie outra turma | `InterfaceService`, `InterfaceResource` |
 
 ## Limitações conhecidas (a referir na defesa)
 
-- O login usa HTTP Basic (o browser guarda o token em `sessionStorage`). Em produção é
+- As páginas simples usam HTTP Basic (o browser guarda o token em `sessionStorage`).
+  A interface React usa um token aleatório, mas que também viaja em claro sem HTTPS. Em produção é
   **obrigatório HTTPS**; em `localhost` usa-se HTTP só para desenvolvimento.
 - O serviço SOAP é público (pensado para a câmara). Em produção deveria ter autenticação
   (ex.: WS-Security ou um utilizador próprio).
+- A CSP permite estilos de `fonts.googleapis.com` e fontes de `fonts.gstatic.com` (tipos de letra da interface).
 - As contas de teste usam a palavra-passe `eco123`: mudar antes de uso real.

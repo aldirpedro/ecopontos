@@ -16,7 +16,8 @@ import java.util.Base64;
 
 /**
  * Mecanismo de autenticação (Jakarta Security) para a API:
- * - Com cabeçalho "Authorization: Basic ..." → valida no EcoIdentityStore.
+ * - Com cabeçalho "Authorization: Basic ..." → valida no EcoIdentityStore (páginas em webapp/).
+ * - Com "Authorization: Bearer ..." → token de sessão da interface React (ver SessoesApp).
  * - Sem cabeçalho → pedido anónimo (só chega aos recursos públicos; os outros dão 401).
  * Ao contrário do BASIC normal, não envia "WWW-Authenticate", para o browser
  * não mostrar a janela de login nativa: o login é feito pela página login.html.
@@ -27,10 +28,20 @@ public class EcoAuthMechanism implements HttpAuthenticationMechanism {
     @Inject
     private IdentityStoreHandler identityStoreHandler;
 
+    @Inject
+    private SessoesApp sessoesApp;
+
     @Override
     public AuthenticationStatus validateRequest(HttpServletRequest pedido, HttpServletResponse resposta,
                                                 HttpMessageContext contexto) {
         String auth = pedido.getHeader("Authorization");
+        if (auth != null && auth.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            // Token inválido ou expirado → anónimo: os recursos públicos continuam a funcionar
+            // e os protegidos respondem 401 (a interface volta ao login).
+            return sessoesApp.obter(auth.substring(7).trim())
+                    .map(s -> contexto.notifyContainerAboutLogin(s.email(), s.papeis()))
+                    .orElseGet(contexto::doNothing);
+        }
         if (auth == null || !auth.regionMatches(true, 0, "Basic ", 0, 6)) {
             return contexto.doNothing(); // anónimo
         }
